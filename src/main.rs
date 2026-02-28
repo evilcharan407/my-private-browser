@@ -1,10 +1,12 @@
-﻿// Hide console window on Windows release builds
+// Hide console window on Windows release builds
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tao::{
@@ -14,7 +16,6 @@ use tao::{
     window::{Theme, WindowBuilder},
 };
 use wry::{PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 
 mod private_vault;
 
@@ -23,7 +24,7 @@ mod private_vault;
 const ADBLOCK_SCRIPT: &str = r#"
 (function() {
     const css = `
-        div[id^="ad-"], div[class*="ad-"], 
+        div[id^="ad-"], div[class*="ad-"],
         iframe[src*="doubleclick"], iframe[src*="googleads"], iframe[src*="googlesyndication"],
         .adsbygoogle, .ad-banner, .popup-container, #popup, .modal-backdrop
         { display: none !important; }
@@ -49,7 +50,7 @@ const ADBLOCK_SCRIPT: &str = r#"
 
     // Helper to receive messages from Rust (if not using window message listener)
     // Actually, we will evaluate 'window.enableAdBlock(true)' from Rust.
-    
+
     // Request initial status
     setTimeout(() => window.ipc.postMessage('adblock:status'), 500);
 })();
@@ -109,7 +110,7 @@ const LOCKDOWN_SCRIPT: &str = r#"
     const originalAlert = window.alert;
     const originalConfirm = window.confirm;
     const originalPrompt = window.prompt;
-    
+
     window.alert = (msg) => {
         // Block common scareware patterns
         const scamPatterns = [
@@ -117,17 +118,17 @@ const LOCKDOWN_SCRIPT: &str = r#"
             /pc.*locked/i, /illegal.*activity/i, /police/i, /fbi/i,
             /pay.*now/i, /ransom/i, /hacked/i
         ];
-        
+
         if (scamPatterns.some(pattern => pattern.test(msg))) {
             console.warn('Blocked potential scareware alert:', msg);
             return;
         }
         originalAlert(msg);
     };
-    
+
     window.confirm = (msg) => {
         // Block suspicious confirm dialogs
-        if (msg.toLowerCase().includes('install') || 
+        if (msg.toLowerCase().includes('install') ||
             msg.toLowerCase().includes('allow') ||
             msg.toLowerCase().includes('permission')) {
             console.warn('Blocked potential malicious confirmation:', msg);
@@ -135,7 +136,7 @@ const LOCKDOWN_SCRIPT: &str = r#"
         }
         return originalConfirm(msg);
     };
-    
+
     window.prompt = (msg, defaultText) => {
         // Block credential phishing attempts
         if (msg.toLowerCase().includes('password') ||
@@ -153,7 +154,7 @@ const LOCKDOWN_SCRIPT: &str = r#"
             document.exitFullscreen().catch(() => {});
         }
     });
-    
+
     document.addEventListener('webkitfullscreenchange', () => {
         if (document.webkitFullscreenElement) {
             document.webkitExitFullscreen().catch(() => {});
@@ -165,16 +166,16 @@ const LOCKDOWN_SCRIPT: &str = r#"
         const originalRTCPeerConnection = window.RTCPeerConnection;
         window.RTCPeerConnection = function(...args) {
             const pc = new originalRTCPeerConnection(...args);
-            
+
             // Block all ICE candidates except relay
             pc.onicecandidate = (event) => {
-                if (event.candidate && 
+                if (event.candidate &&
                     !event.candidate.candidate.includes('relay') &&
                     !event.candidate.candidate.includes('srflx')) {
                     event.preventDefault();
                 }
             };
-            
+
             return pc;
         };
     }
@@ -203,7 +204,7 @@ const LOCKDOWN_SCRIPT: &str = r#"
         const originalCreateAnalyser = AudioContext.prototype.createAnalyser;
         AudioContext.prototype.createAnalyser = function() {
             const analyser = originalCreateAnalyser.apply(this, arguments);
-            
+
             // Add small random values to frequency data
             const originalGetFloatFrequencyData = analyser.getFloatFrequencyData;
             analyser.getFloatFrequencyData = function(array) {
@@ -213,7 +214,7 @@ const LOCKDOWN_SCRIPT: &str = r#"
                 }
                 return array;
             };
-            
+
             return analyser;
         };
     }
@@ -624,35 +625,34 @@ enum BrowserMessage {
     AISidebarToggle,
     AISidebarLoad(String),
     AISidebarOpen,
-    AISidebarSendPage(String, String),   // (title, page_text)
-    AISidebarSendFinal(String, String),  // (service_url, formatted_prompt)
-    AISidebarInjectText,                 // delayed injection trigger
+    AISidebarSendPage(String, String),  // (title, page_text)
+    AISidebarSendFinal(String, String), // (service_url, formatted_prompt)
+    AISidebarInjectText,                // delayed injection trigger
 }
 
-    // Restore external HTML files for Sidebar/Downloads (removed duplicates)
-    
-    fn main() -> wry::Result<()> {
-        let event_loop = EventLoopBuilder::<BrowserMessage>::with_user_event().build();
-        let proxy = event_loop.create_proxy();
-    
-        // Initialize session manager
-        // Initialize session manager
-        // active_tab_id is already defined globally/later? No, wait.
-        // Line 614: let active_tab_id ...
-        // Line 748: let active_tab_id ...
-        // I should remove the one effectively "shadowed" or unused.
-        // The error said `unused variable: active_tab_id --> src\main.rs:614:13`.
-        // So I will remove line 614.
-        let ad_block_enabled = Arc::new(AtomicBool::new(true)); // Default to enabled
-        let session_manager = Arc::new(Mutex::new(SessionManager::new()));
-        let _active_uploads: Arc<Mutex<HashMap<u32, Arc<AtomicBool>>>> =
-            Arc::new(Mutex::new(HashMap::new()));
-        let active_downloads: Arc<Mutex<HashMap<String, (Arc<AtomicBool>, Arc<AtomicBool>)>>> =
-            Arc::new(Mutex::new(HashMap::new()));
-        let download_progress: Arc<Mutex<HashMap<String, f64>>> =
-            Arc::new(Mutex::new(HashMap::new()));
-            
-        let rt = tokio::runtime::Runtime::new().unwrap();
+// Restore external HTML files for Sidebar/Downloads (removed duplicates)
+
+fn main() -> wry::Result<()> {
+    let event_loop = EventLoopBuilder::<BrowserMessage>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+
+    // Initialize session manager
+    // Initialize session manager
+    // active_tab_id is already defined globally/later? No, wait.
+    // Line 614: let active_tab_id ...
+    // Line 748: let active_tab_id ...
+    // I should remove the one effectively "shadowed" or unused.
+    // The error said `unused variable: active_tab_id --> src\main.rs:614:13`.
+    // So I will remove line 614.
+    let ad_block_enabled = Arc::new(AtomicBool::new(true)); // Default to enabled
+    let session_manager = Arc::new(Mutex::new(SessionManager::new()));
+    let _active_uploads: Arc<Mutex<HashMap<u32, Arc<AtomicBool>>>> =
+        Arc::new(Mutex::new(HashMap::new()));
+    let active_downloads: Arc<Mutex<HashMap<String, (Arc<AtomicBool>, Arc<AtomicBool>)>>> =
+        Arc::new(Mutex::new(HashMap::new()));
+    let download_progress: Arc<Mutex<HashMap<String, f64>>> = Arc::new(Mutex::new(HashMap::new()));
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
 
     let window = match WindowBuilder::new()
         .with_title("LoHA Privacy Browser v2.0")
@@ -691,7 +691,8 @@ enum BrowserMessage {
     let split_tab_id: Arc<Mutex<Option<u32>>> = Arc::new(Mutex::new(None));
     let split_ratio = Arc::new(std::sync::atomic::AtomicU32::new(50));
     let pending_ai_text: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let last_ai_service: Arc<Mutex<String>> = Arc::new(Mutex::new("https://gemini.google.com".to_string()));
+    let last_ai_service: Arc<Mutex<String>> =
+        Arc::new(Mutex::new("https://gemini.google.com".to_string()));
 
     // ===== SIDEBAR VIEW (Media Sniffer) =====
     let mut sidebar_context = WebContext::new(Some(webview_data_dir.join("sidebar")));
@@ -774,7 +775,8 @@ enum BrowserMessage {
                     let parts: Vec<&str> = payload.splitn(2, "|||").collect();
                     let service_url = parts.get(0).unwrap_or(&"").to_string();
                     let prompt = parts.get(1).unwrap_or(&"").to_string();
-                    let _ = proxy.send_event(BrowserMessage::AISidebarSendFinal(service_url, prompt));
+                    let _ =
+                        proxy.send_event(BrowserMessage::AISidebarSendFinal(service_url, prompt));
                 } else {
                     let _ = proxy.send_event(BrowserMessage::UICommand(0, body));
                 }
@@ -842,7 +844,8 @@ enum BrowserMessage {
                     let _ = proxy.send_event(BrowserMessage::AdBlockStatus(0));
                 } else if body.starts_with("ctx_action:new_tab:") {
                     let url = body[19..].to_string();
-                    let _ = proxy.send_event(BrowserMessage::UICommand(0, format!("new_tab:{}", url)));
+                    let _ =
+                        proxy.send_event(BrowserMessage::UICommand(0, format!("new_tab:{}", url)));
                 } else if body == "ai:toggle" {
                     let _ = proxy.send_event(BrowserMessage::AISidebarToggle);
                 } else {
@@ -986,7 +989,7 @@ enum BrowserMessage {
                 let is_open = sidebar_open.load(Ordering::Relaxed);
                 let new_state = !is_open;
                 sidebar_open.store(new_state, Ordering::Relaxed);
-                
+
                 if new_state {
                     // Close downloads + AI sidebar if opening media sniffer
                     downloads_open.store(false, Ordering::Relaxed);
@@ -998,7 +1001,7 @@ enum BrowserMessage {
                 } else {
                     let _ = sidebar_view.set_visible(false);
                 }
-                
+
                 let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
             }
 
@@ -1006,7 +1009,7 @@ enum BrowserMessage {
                 let is_open = downloads_open.load(Ordering::Relaxed);
                 let new_state = !is_open;
                 downloads_open.store(new_state, Ordering::Relaxed);
-                
+
                 if new_state {
                     // Close media sniffer + AI sidebar if opening downloads
                     sidebar_open.store(false, Ordering::Relaxed);
@@ -1019,7 +1022,7 @@ enum BrowserMessage {
                 } else {
                     let _ = downloads_view.set_visible(false);
                 }
-                
+
                 let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
             }
 
@@ -1027,7 +1030,7 @@ enum BrowserMessage {
                 let is_open = ai_sidebar_open.load(Ordering::Relaxed);
                 let new_state = !is_open;
                 ai_sidebar_open.store(new_state, Ordering::Relaxed);
-                
+
                 if new_state {
                     // Close other sidebars if opening AI
                     sidebar_open.store(false, Ordering::Relaxed);
@@ -1041,7 +1044,7 @@ enum BrowserMessage {
                     let _ = ai_sidebar_view.set_visible(false);
                     let _ = ai_nav_view.set_visible(false);
                 }
-                
+
                 let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
             }
             Event::UserEvent(BrowserMessage::AISidebarLoad(url)) => {
@@ -1208,13 +1211,13 @@ enum BrowserMessage {
                     } else {
                         0
                     };
-                    
+
                     let nav_w_physical = if is_ai {
                         (50.0 * scale) as u32   // AI nav strip is 50
                     } else {
                         0
                     };
-                    
+
                     let total_sidebar_w = sidebar_w_physical + nav_w_physical;
                     let content_w_physical = window_size.width - total_sidebar_w;
 
@@ -1383,10 +1386,10 @@ enum BrowserMessage {
                 let current = ad_block_enabled.load(Ordering::Relaxed);
                 let new_state = !current;
                 ad_block_enabled.store(new_state, Ordering::Relaxed);
-                
+
                 // 1. Notify UI
                 let _ = proxy.send_event(BrowserMessage::UICommand(0, format!("adblock:update:{}", new_state)));
-                
+
                 // 2. Notify All Tabs
                 let tabs_lock = tabs.lock().unwrap();
                 for (_, view) in tabs_lock.iter() {
@@ -1423,16 +1426,16 @@ enum BrowserMessage {
                         0
                     };
                     let content_w = window_size.width - sidebar_w;
-                    
+
                     let is_split = split_mode.load(Ordering::Relaxed);
                     let mut start_x = 0;
                     let mut render_w = content_w;
-                    
+
                     if is_split {
                         let ratio_pct = split_ratio.load(Ordering::Relaxed) as f32 / 100.0;
                         let primary_w = (content_w as f32 * ratio_pct) as u32;
                         start_x = primary_w as i32;
-                        render_w = content_w.saturating_sub(primary_w); 
+                        render_w = content_w.saturating_sub(primary_w);
                     }
 
                     let proxy_clone = proxy.clone();
@@ -1545,7 +1548,7 @@ enum BrowserMessage {
 
                         tabs_lock.insert(new_id, view);
                         *active_tab_id.lock().unwrap() = Some(new_id);
-                        
+
                         // Ensure UI is on top and layout is correct - added delay and resize trigger
                         let proxy_clone_inner = proxy.clone();
                         std::thread::spawn(move || {
@@ -1563,7 +1566,7 @@ enum BrowserMessage {
                     }
                     }
                 }
-                
+
                 if cmd.starts_with("split:invoke_context:") {
                     let tabs_json = &cmd[21..];
                     let current = split_mode.load(Ordering::Relaxed);
@@ -1585,7 +1588,7 @@ enum BrowserMessage {
                 } else if cmd == "split:toggle" {
                     split_mode.store(true, Ordering::Relaxed);
                     let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
-                    
+
                     if let Some(active_id) = *active_tab_id.lock().unwrap() {
                         if let Some(view) = tabs.lock().unwrap().get(&active_id) {
                             let _ = view.evaluate_script("if(window.enableSplitDragger) window.enableSplitDragger();");
@@ -1596,7 +1599,7 @@ enum BrowserMessage {
                     split_mode.store(true, Ordering::Relaxed);
                     *split_tab_id.lock().unwrap() = Some(target_id);
                     let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
-                    
+
                     if let Some(active_id) = *active_tab_id.lock().unwrap() {
                         if let Some(view) = tabs.lock().unwrap().get(&active_id) {
                             let _ = view.evaluate_script("if(window.enableSplitDragger) window.enableSplitDragger();");
@@ -1658,7 +1661,7 @@ enum BrowserMessage {
                             if is_split && Some(id) != updated_split_id {
                                 let _ = v.evaluate_script("if(window.enableSplitDragger) window.enableSplitDragger();");
                             }
-                            
+
                             // Update resize via event
                             let _ = proxy.send_event(BrowserMessage::WindowAction("resize_internal".to_string()));
 
@@ -1710,7 +1713,7 @@ enum BrowserMessage {
                         let pause_flag = Arc::new(AtomicBool::new(false));
                         let id = format!("ctxdl_{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
                         let name = url.split('/').last().unwrap_or("media").split('?').next().unwrap_or("media").to_string();
-                        
+
                         active_downloads.lock().unwrap().insert(id.clone(), (cancel_flag.clone(), pause_flag.clone()));
                         let page_url = url.clone();
                         rt.spawn(async move {
@@ -1721,7 +1724,7 @@ enum BrowserMessage {
                     if let Some(curr) = *active_tab_id.lock().unwrap() {
                         if let Some(v) = tabs.lock().unwrap().get(&curr) {
                             let input = cmd[9..].trim();
-                            
+
                             let url = if input.starts_with("http://") || input.starts_with("https://") || input.starts_with("about:") || input.starts_with("data:") {
                                 input.to_string()
                             } else if input.contains('.') && !input.contains(' ') {
@@ -1729,7 +1732,7 @@ enum BrowserMessage {
                             } else {
                                 format!("https://duckduckgo.com/?q={}", input.replace(' ', "+"))
                             };
-                            
+
                             // Instant title update
                             let title = if url.starts_with("http") { "🌏 Loading..." } else { "🔍 Searching..." };
                             let _ = proxy.send_event(BrowserMessage::TabUpdate(curr, title.to_string(), url.clone()));
@@ -1759,7 +1762,7 @@ enum BrowserMessage {
                         if let Some(v) = tabs.lock().unwrap().get(&curr) {
                             let _ = v.load_url("data:text/html;charset=utf-8,"); // clear
                             let _ = v.load_html(&home_html);
-                            
+
                             // Clear address bar in UI
                             let _ = ui_view.evaluate_script(&format!(
                                 "window.postMessage({{type:'tabUpdate', tabId:{}, url:''}}, '*')",
@@ -1810,11 +1813,11 @@ enum BrowserMessage {
                     if let Ok(val) = serde_json::from_str::<serde_json::Value>(json) {
                         if let Some(items) = val.get("items").and_then(|i| i.as_array()) {
                              let page_url = val.get("pageUrl").and_then(|s| s.as_str()).unwrap_or("").to_string();
-                             
+
                              for item in items {
                                  let url = item.get("url").and_then(|s| s.as_str()).unwrap_or("").to_string();
                                  let name = item.get("name").and_then(|s| s.as_str()).unwrap_or("").to_string();
-                                 
+
                                  if !url.is_empty() {
                                      let proxy = proxy.clone();
                                      let active_downloads = active_downloads.clone();
@@ -1822,9 +1825,9 @@ enum BrowserMessage {
                                      let cancel_flag = Arc::new(AtomicBool::new(false));
                                      let pause_flag = Arc::new(AtomicBool::new(false));
                                      let id = format!("dl_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
-                                     
+
                                      active_downloads.lock().unwrap().insert(id.clone(), (cancel_flag.clone(), pause_flag.clone()));
-                                     
+
                                      rt.spawn(async move {
                                          perform_download(id, url, name, page_url, proxy, cancel_flag, pause_flag).await;
                                      });
@@ -1930,7 +1933,7 @@ enum BrowserMessage {
                         let proxy = proxy.clone();
                         let cancel_flag = Arc::new(AtomicBool::new(false));
                         _active_uploads.lock().unwrap().insert(tab_id, cancel_flag.clone());
-                        
+
                         std::thread::spawn(move || {
                             if let Some(path) = rfd::FileDialog::new().pick_folder() {
                                 let mut files = Vec::new();
@@ -1944,7 +1947,7 @@ enum BrowserMessage {
                                     }
                                 }
                                 collect_files(&path, &mut files);
-                                
+
                                 let total = files.len();
                                 for (i, f) in files.iter().enumerate() {
                                     if cancel_flag.load(Ordering::Relaxed) {
@@ -1956,7 +1959,7 @@ enum BrowserMessage {
                                     let mut rel_str = rel_path.parent().and_then(|p| p.to_str()).unwrap_or("").to_string();
                                     if rel_str.is_empty() { rel_str = folder_name.to_string(); }
                                     else { rel_str = format!("{}/{}", folder_name, rel_str); }
-                                    
+
                                     let _ = private_vault::add_file_with_path(&f.to_string_lossy(), &passkey, &rel_str);
                                     let _ = proxy.send_event(BrowserMessage::VaultUploadProgress(tab_id, i+1, total, f.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string()));
                                 }
@@ -2074,7 +2077,7 @@ enum BrowserMessage {
                     if let (Some(id), Some(status)) = (val.get("id").and_then(|v| v.as_str()), val.get("status").and_then(|v| v.as_str())) {
                         let mut progress_lock = download_progress.lock().unwrap();
                         let s = status.to_lowercase();
-                        
+
                         if s.contains("complete") || s.contains("error") || s.contains("cancel") {
                             progress_lock.remove(id);
                             if s.contains("complete") {
@@ -2138,7 +2141,7 @@ enum BrowserMessage {
                           let mut path = env::current_exe().unwrap_or_default().parent().unwrap().to_path_buf();
                           path.push("downloads");
                           let _ = fs::create_dir_all(&path);
-                          
+
                           let ext = match mime.as_str() {
                               "image/jpeg" => "jpg",
                               "image/png" => "png",
@@ -2149,7 +2152,7 @@ enum BrowserMessage {
                               "video/webm" => "webm",
                               _ => "jpg", // Default to jpg if unknown but still an image blob
                           };
-                          
+
                           let filename = format!("{}.{}", id, ext);
                           let final_path = path.join(&filename);
                           let len = bytes.len();
@@ -2278,7 +2281,7 @@ const MEDIA_SNIFFER_SCRIPT: &str = r#"
         const videos = Array.from(document.querySelectorAll('video')).map(v => {
             let src = v.currentSrc || v.src;
             let variants = [];
-            
+
             const sourceElements = Array.from(v.querySelectorAll('source'));
             if (sourceElements.length > 0) {
                 sourceElements.forEach(s => {
@@ -2291,9 +2294,9 @@ const MEDIA_SNIFFER_SCRIPT: &str = r#"
             if (variants.length === 0 && src) {
                 variants.push({ url: src, quality: 'Default' });
             }
-            
+
             if (!src && variants.length > 0) src = variants[0].url;
-            
+
             let name = v.getAttribute('title') || '';
             if (!name) { name = _extractName(src); }
             const type = _classifyUrl(src) || 'video';
@@ -2309,7 +2312,7 @@ const MEDIA_SNIFFER_SCRIPT: &str = r#"
             if (!name) { name = _extractName(src); }
             return { type: 'audio', url: src, name: name };
         });
-        
+
         const links = Array.from(document.querySelectorAll('a')).filter(a => {
             return /\.(jpg|jpeg|png|gif|mp4|webm|m3u8|mpd|mp3|ogg|wav)$/i.test(a.href);
         }).map(a => {
@@ -2395,7 +2398,7 @@ const MEDIA_SNIFFER_SCRIPT: &str = r#"
         const all = [...images, ...videos, ...audios, ...links, ...intercepted, ...deepExtracted];
         const unique = [];
         const seen = new Set();
-        
+
         all.forEach(item => {
             if (item.url && !seen.has(item.url) && !item.url.startsWith('blob:') && !item.url.startsWith('data:')) {
                 seen.add(item.url);
@@ -2605,7 +2608,7 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
 
         menu.style.left = `${left}px`;
         menu.style.top = `${top}px`;
-        
+
         // Trigger animation
         requestAnimationFrame(() => menu.classList.add('ready'));
 
@@ -2614,7 +2617,7 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
             ev.stopPropagation(); // Prevent document click from closing menu
             const item = ev.target.closest('.loha-ctx-item') || ev.target.closest('.loha-ctx-back');
             if (!item) return;
-            
+
             const action = item.getAttribute('data-action');
             if (action === 'new_tab') {
                 window.ipc.postMessage('ctx_action:new_tab:' + item.getAttribute('data-url'));
@@ -2684,11 +2687,11 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
                 toast.style.opacity = '1';
                 setTimeout(() => { toast.style.opacity = '0'; }, 3000);
             }
-            
+
             removeMenu();
         });
     }, true); // capture phase: fire BEFORE page handlers
-    
+
     // Zoom Handler (Ctrl+Scroll / Pinch-to-Zoom / Ctrl+/-)
     let currentZoom = 1;
     document.addEventListener('wheel', (e) => {
@@ -2700,7 +2703,7 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
             document.body.style.zoom = currentZoom;
         }
     }, {passive: false});
-    
+
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey && (e.key === '=' || e.key === '+' || e.key === '-')) {
             e.preventDefault();
@@ -2722,10 +2725,10 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
         const menu = document.createElement('div');
         menu.id = 'loha-context-menu';
         let itemsHtml = `<div class="loha-ctx-label">🔳 Split With</div>`;
-        
+
         let tabs = [];
         try { tabs = JSON.parse(tabsJson); } catch(e) {}
-        
+
         itemsHtml += `<div class="loha-ctx-item" data-split-action="new"><span class="loha-ctx-icon">➕</span> Create New Side-by-Side Tab</div>`;
         itemsHtml += `<div class="loha-ctx-divider"></div>`;
 
@@ -2747,14 +2750,14 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
         let top = 60; // Just below the toolbar
         menu.style.left = `${left}px`;
         menu.style.top = `${top}px`;
-        
+
         requestAnimationFrame(() => menu.classList.add('ready'));
 
         menu.addEventListener('click', (ev) => {
             ev.stopPropagation();
             const item = ev.target.closest('.loha-ctx-item');
             if (!item) return;
-            
+
             const action = item.getAttribute('data-split-action');
             if (action === 'new') {
                 window.ipc.postMessage('split:toggle');
@@ -2786,27 +2789,27 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
         `;
         splitDragger.onmouseenter = () => splitDragger.style.background = 'rgba(0, 255, 163, 0.4)';
         splitDragger.onmouseleave = () => { if (!isDraggingSplit) splitDragger.style.background = 'transparent'; };
-        
+
         splitDragger.addEventListener('mousedown', (e) => {
             e.preventDefault();
             isDraggingSplit = true;
             splitDragger.style.background = 'rgba(0, 255, 163, 0.8)';
             const initialCursor = document.body.style.cursor;
             document.body.style.cursor = 'col-resize';
-            
+
             // Inject glass cover to prevent iframe capture during drag
             const glass = document.createElement('div');
             glass.id = 'loha-drag-glass';
             glass.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2147483646;cursor:col-resize;';
             document.body.appendChild(glass);
-            
+
             const onMove = (ev) => {
                 if (!isDraggingSplit) return;
                 let rawRatio = (ev.clientX / window.innerWidth) * 100;
                 rawRatio = Math.max(10, Math.min(rawRatio, 90)); // Clamp between 10% and 90%
                 window.ipc.postMessage('split:ratio:' + Math.round(rawRatio));
             };
-            
+
             const onUp = () => {
                 isDraggingSplit = false;
                 splitDragger.style.background = 'transparent';
@@ -2816,7 +2819,7 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
                 document.removeEventListener('mousemove', onMove);
                 document.removeEventListener('mouseup', onUp);
             };
-            
+
             document.addEventListener('mousemove', onMove);
             document.addEventListener('mouseup', onUp);
         });
@@ -2835,32 +2838,57 @@ const CONTEXT_MENU_SCRIPT: &str = r#"
 
 fn sanitize_filename(name: &str) -> String {
     let invalid_chars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
-    let clean: String = name.chars()
-        .map(|c| if invalid_chars.contains(&c) || c.is_control() { '_' } else { c })
+    let clean: String = name
+        .chars()
+        .map(|c| {
+            if invalid_chars.contains(&c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     let clean = clean.trim();
-    if clean.is_empty() { "download".to_string() } else { clean.to_string() }
+    if clean.is_empty() {
+        "download".to_string()
+    } else {
+        clean.to_string()
+    }
 }
 
 fn get_unique_path(dir: &std::path::Path, filename: &str) -> std::path::PathBuf {
     let mut path = dir.join(filename);
-    if !path.exists() { return path; }
+    if !path.exists() {
+        return path;
+    }
 
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("download").to_string();
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
-    
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("download")
+        .to_string();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_string();
+
     let mut counter = 1;
     loop {
         let new_name = if ext.is_empty() {
-             format!("{} ({})", stem, counter)
+            format!("{} ({})", stem, counter)
         } else {
-             format!("{} ({}).{}", stem, counter, ext)
+            format!("{} ({}).{}", stem, counter, ext)
         };
         path = dir.join(new_name);
-        if !path.exists() { return path; }
+        if !path.exists() {
+            return path;
+        }
         counter += 1;
     }
 }
+
+static SHARED_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 async fn perform_download(
     id: String,
@@ -2872,11 +2900,11 @@ async fn perform_download(
     pause: Arc<AtomicBool>,
 ) {
     let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-        format!(r#"{{"id":"{}","status":"Starting","percent":0,"current":0,"total":0,"filename":"{}","url":"{}","pageUrl":"{}"}}"#, 
+        format!(r#"{{"id":"{}","status":"Starting","percent":0,"current":0,"total":0,"filename":"{}","url":"{}","pageUrl":"{}"}}"#,
             id, name, url.replace("\"", "\\\""), page_url.replace("\"", "\\\""))
     ));
 
-    let client = reqwest::Client::new();
+    let client = SHARED_CLIENT.get_or_init(|| reqwest::Client::new());
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36".parse().unwrap());
     if !page_url.is_empty() {
@@ -2884,49 +2912,60 @@ async fn perform_download(
             headers.insert("Referer", val);
         }
     }
-    
+
     let head_res = client.head(&url).headers(headers.clone()).send().await;
-    
+
     if let Ok(ref res) = head_res {
         if res.status() == 403 || res.status() == 401 {
-             let _ = proxy.send_event(BrowserMessage::BrowserFetchFallback(id, url, name));
-             return;
+            let _ = proxy.send_event(BrowserMessage::BrowserFetchFallback(id, url, name));
+            return;
         }
     }
 
     let res = match client.get(&url).headers(headers).send().await {
         Ok(r) => {
-             if r.status() == 403 || r.status() == 401 {
-                 let _ = proxy.send_event(BrowserMessage::BrowserFetchFallback(id, url, name));
-                 return;
-             }
-             if !r.status().is_success() {
-                 let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                    format!(r#"{{"id":"{}","status":"Error: {}"}}"#, id, r.status())
-                 ));
-                 return;
-             }
-             r
-        },
+            if r.status() == 403 || r.status() == 401 {
+                let _ = proxy.send_event(BrowserMessage::BrowserFetchFallback(id, url, name));
+                return;
+            }
+            if !r.status().is_success() {
+                let _ = proxy.send_event(BrowserMessage::DownloadUpdate(format!(
+                    r#"{{"id":"{}","status":"Error: {}"}}"#,
+                    id,
+                    r.status()
+                )));
+                return;
+            }
+            r
+        }
         Err(e) => {
-             let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                format!(r#"{{"id":"{}","status":"Error: {}"}}"#, id, e)
-             ));
-             return;
+            let _ = proxy.send_event(BrowserMessage::DownloadUpdate(format!(
+                r#"{{"id":"{}","status":"Error: {}"}}"#,
+                id, e
+            )));
+            return;
         }
     };
-    
+
     let total_size = res.content_length().unwrap_or(0);
-    
-    let mut download_dir = env::current_exe().unwrap_or_default().parent().unwrap().to_path_buf();
+
+    let mut download_dir = env::current_exe()
+        .unwrap_or_default()
+        .parent()
+        .unwrap()
+        .to_path_buf();
     download_dir.push("downloads");
     let _ = fs::create_dir_all(&download_dir);
-    
+
     let mut clean_name = sanitize_filename(&name);
-    
+
     // Auto-detect extension from Content-Type if missing
     if !clean_name.contains('.') {
-        if let Some(ct) = res.headers().get("content-type").and_then(|v| v.to_str().ok()) {
+        if let Some(ct) = res
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+        {
             let ext = match ct {
                 "image/jpeg" => "jpg",
                 "image/png" => "png",
@@ -2946,87 +2985,110 @@ async fn perform_download(
     }
 
     let path = get_unique_path(&download_dir, &clean_name);
-    let final_filename = path.file_name().and_then(|n| n.to_str()).unwrap_or(&clean_name).to_string();
-    
+    let final_filename = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(&clean_name)
+        .to_string();
+
     let mut file = match fs::File::create(&path) {
         Ok(f) => f,
         Err(_) => return,
     };
-    
+
     use futures_util::StreamExt;
     use std::io::Write;
-    
+
     let mut stream = res.bytes_stream();
     let mut downloaded: u64 = 0;
     let start_time = SystemTime::now();
     let mut last_update = SystemTime::now();
-    
+
     while let Some(item) = stream.next().await {
         if cancel.load(Ordering::Relaxed) {
-             let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                format!(r#"{{"id":"{}","status":"Cancelled"}}"#, id)
-             ));
-             let _ = fs::remove_file(&path);
-             return;
+            let _ = proxy.send_event(BrowserMessage::DownloadUpdate(format!(
+                r#"{{"id":"{}","status":"Cancelled"}}"#,
+                id
+            )));
+            let _ = fs::remove_file(&path);
+            return;
         }
-        
+
         let mut was_paused = false;
         while pause.load(Ordering::Relaxed) {
             if !was_paused {
-                let percent = if total_size > 0 { (downloaded as f64 / total_size as f64) * 100.0 } else { 0.0 };
+                let percent = if total_size > 0 {
+                    (downloaded as f64 / total_size as f64) * 100.0
+                } else {
+                    0.0
+                };
                 let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                    format!(r#"{{"id":"{}","status":"Paused","percent":{:.1},"current":{},"total":{},"speed":0,"filename":"{}"}}"#, 
+                    format!(r#"{{"id":"{}","status":"Paused","percent":{:.1},"current":{},"total":{},"speed":0,"filename":"{}"}}"#,
                         id, percent, downloaded, total_size, final_filename)
                 ));
                 was_paused = true;
             }
             if cancel.load(Ordering::Relaxed) {
-                 let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                    format!(r#"{{"id":"{}","status":"Cancelled"}}"#, id)
-                 ));
-                 let _ = fs::remove_file(&path);
-                 return;
+                let _ = proxy.send_event(BrowserMessage::DownloadUpdate(format!(
+                    r#"{{"id":"{}","status":"Cancelled"}}"#,
+                    id
+                )));
+                let _ = fs::remove_file(&path);
+                return;
             }
             tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
             last_update = SystemTime::now(); // Prevent large speed drops upon resume
         }
-        
+
         match item {
             Ok(chunk) => {
                 if file.write_all(&chunk).is_err() {
-                     return;
+                    return;
                 }
                 downloaded += chunk.len() as u64;
-                
+
                 let now = SystemTime::now();
-                if now.duration_since(last_update).unwrap_or_default().as_millis() > 500 {
-                    let elapsed = now.duration_since(start_time).unwrap_or_default().as_secs_f64();
-                    let speed = if elapsed > 0.0 { downloaded as f64 / elapsed } else { 0.0 };
-                    
+                if now
+                    .duration_since(last_update)
+                    .unwrap_or_default()
+                    .as_millis()
+                    > 500
+                {
+                    let elapsed = now
+                        .duration_since(start_time)
+                        .unwrap_or_default()
+                        .as_secs_f64();
+                    let speed = if elapsed > 0.0 {
+                        downloaded as f64 / elapsed
+                    } else {
+                        0.0
+                    };
+
                     let percent = if total_size > 0 {
                         (downloaded as f64 / total_size as f64) * 100.0
                     } else {
                         0.0
                     };
-                    
+
                     let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                        format!(r#"{{"id":"{}","status":"Downloading","percent":{:.1},"current":{},"total":{},"speed":{:.0},"filename":"{}"}}"#, 
+                        format!(r#"{{"id":"{}","status":"Downloading","percent":{:.1},"current":{},"total":{},"speed":{:.0},"filename":"{}"}}"#,
                             id, percent, downloaded, total_size, speed, final_filename)
                     ));
                     last_update = now;
                 }
-            },
+            }
             Err(_) => {
-                 let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-                    format!(r#"{{"id":"{}","status":"Error"}}"#, id)
-                 ));
-                 return;
+                let _ = proxy.send_event(BrowserMessage::DownloadUpdate(format!(
+                    r#"{{"id":"{}","status":"Error"}}"#,
+                    id
+                )));
+                return;
             }
         }
     }
-    
+
     let _ = proxy.send_event(BrowserMessage::DownloadUpdate(
-        format!(r#"{{"id":"{}","status":"Completed","percent":100,"current":{},"total":{},"speed":0,"filename":"{}"}}"#, 
+        format!(r#"{{"id":"{}","status":"Completed","percent":100,"current":{},"total":{},"speed":0,"filename":"{}"}}"#,
             id, downloaded, total_size, final_filename)
     ));
 }
