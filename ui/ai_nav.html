@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <style>
+        :root {
+            --bg: rgba(10, 14, 23, 0.95);
+            --border: rgba(255, 255, 255, 0.1);
+            --accent: #00ffa3;
+            --btn-bg: rgba(255, 255, 255, 0.05);
+            --btn-hover: rgba(255, 255, 255, 0.1);
+            --btn-active: rgba(0, 255, 163, 0.2);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-left: 1px solid var(--border);
+            box-sizing: border-box;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .top-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding-top: 16px;
+            flex: 1;
+        }
+
+        .bottom-section {
+            padding-bottom: 16px;
+        }
+
+        button {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--btn-bg);
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        button:hover {
+            background: var(--btn-hover);
+            transform: scale(1.05);
+        }
+
+        button.active {
+            background: var(--btn-active);
+            border-color: var(--accent);
+            box-shadow: 0 0 10px rgba(0, 255, 163, 0.2);
+        }
+
+        /* Tooltip */
+        button::after {
+            content: attr(data-title);
+            position: absolute;
+            right: 45px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            border: 1px solid var(--border);
+        }
+
+        button:hover::after {
+            opacity: 1;
+        }
+
+        .close-btn {
+            border: none;
+            background: rgba(255, 80, 80, 0.1);
+            color: #ff5050;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 80, 80, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="top-section">
+        <button data-url="https://gemini.google.com" data-title="Google Gemini" onclick="selectService(this)"
+            class="svc-btn">✨</button>
+        <button data-url="https://chatgpt.com" data-title="ChatGPT" onclick="selectService(this)"
+            class="svc-btn">🧠</button>
+        <button data-url="https://chat.deepseek.com" data-title="DeepSeek" onclick="selectService(this)"
+            class="svc-btn">🔍</button>
+        <button data-url="https://copilot.microsoft.com" data-title="Microsoft Copilot" onclick="selectService(this)"
+            class="svc-btn">🪟</button>
+        <button data-url="https://claude.ai" data-title="Claude AI" onclick="selectService(this)"
+            class="svc-btn">🎭</button>
+    </div>
+
+    <div class="bottom-section">
+        <button class="close-btn" data-title="Hide Sidebar" onclick="window.ipc.postMessage('ai:toggle');"
+            style="font-size: 18px; line-height: 1;">›</button>
+    </div>
+
+    <script>
+        function selectService(btn) {
+            // Update active state locally for instant feedback
+            document.querySelectorAll('.svc-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            // Tell Rust to load the URL in the main AI view
+            const url = btn.getAttribute('data-url');
+            window.ipc.postMessage('ai:nav_load:' + url);
+        }
+
+        // Listen for updates from Rust if the URL changes elsewhere (e.g., initial load)
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'setActiveService') {
+                const url = e.data.url;
+                document.querySelectorAll('.svc-btn').forEach(b => {
+                    b.classList.remove('active');
+                    if (b.getAttribute('data-url') === url) {
+                        b.classList.add('active');
+                    }
+                });
+            } else if (e.data && e.data.type === 'clearActive') {
+                document.querySelectorAll('.svc-btn').forEach(b => b.classList.remove('active'));
+            }
+        });
+    </script>
+</body>
+
+</html>

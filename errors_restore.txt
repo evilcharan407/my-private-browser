@@ -1,0 +1,10 @@
+warning: unused variable: `active_uploads`
+    --> src\main.rs:1137:9
+     |
+1137 |     let active_uploads: Arc<Mutex<HashMap<u32, Arc<AtomicBool>>>> =
+     |         ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_active_uploads`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loha-browser` (bin "loha-browser") generated 1 warning (run `cargo fix --bin "loha-browser" -p loha-browser` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.67s

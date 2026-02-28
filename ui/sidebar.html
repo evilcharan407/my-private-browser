@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media Sniffer</title>
+    <style>
+        :root {
+            --bg-deep: #050a14;
+            --surface: rgba(255, 255, 255, 0.05);
+            --surface-hover: rgba(255, 255, 255, 0.08);
+            --accent: #00ffa3;
+            --accent-glow: rgba(0, 255, 163, 0.2);
+            --text-main: #e0e0e0;
+            --text-dim: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+            --glass: blur(12px);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border);
+            backdrop-filter: var(--glass);
+        }
+
+        .sniffer-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .window-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-dim);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tab-close {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: 0.2s;
+            background: transparent;
+            border: none;
+        }
+
+        .tab-close:hover {
+            background: rgba(255, 82, 82, 0.15);
+            color: #ff5252;
+        }
+
+        .sniffer-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+
+        .media-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .media-item {
+            aspect-ratio: 1;
+            background: var(--surface);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            cursor: pointer;
+            position: relative;
+            transition: 0.2s;
+        }
+
+        .media-item:hover {
+            transform: scale(1.05);
+        }
+
+        .media-item.selected {
+            border-color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        .media-item img,
+        .media-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .media-item .type-icon {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            font-size: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+        .sniffer-footer {
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .btn {
+            height: 40px;
+            border-radius: 8px;
+            border: none;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px var(--accent-glow);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: var(--surface);
+            color: #fff;
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--surface-hover);
+        }
+
+        /* Custom scrollbar */
+        .sniffer-content::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .sniffer-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .sniffer-content::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sniffer-header">
+        <div class="window-title">📦 Media Sniffer</div>
+        <button class="tab-close" onclick="window.ipc.postMessage('media:close')">×</button>
+    </div>
+
+    <div class="sniffer-content">
+        <div id="mediaSections"></div>
+        <div id="snifferEmpty" style="text-align:center; padding:40px; color:var(--text-dim); font-size:13px;">
+            No media detected yet.<br>Click "Scan" to begin.
+        </div>
+    </div>
+
+    <div class="sniffer-footer">
+        <div style="display:flex; gap:8px;">
+            <button class="btn btn-secondary" style="flex:1"
+                onclick="window.ipc.postMessage('media:scan_current')">Scan</button>
+            <button class="btn btn-secondary" style="flex:1" onclick="selectAllMedia()">All</button>
+            <button class="btn btn-secondary" style="flex:1" onclick="clearMedia()">Clear</button>
+        </div>
+        <button id="downloadMediaBtn" class="btn btn-primary" onclick="downloadAllMedia()" disabled>
+            Download All
+        </button>
+    </div>
+
+    <script>
+        let detectedMedia = [];
+        let selectedMedia = new Set();
+        let currentPageUrl = '';
+
+        function clearMedia() {
+            detectedMedia = [];
+            selectedMedia.clear();
+            renderMediaGrid([]);
+        }
+
+        function renderMediaGrid(items) {
+            detectedMedia = items || [];
+            selectedMedia.clear();
+            const container = document.getElementById('mediaSections');
+            const empty = document.getElementById('snifferEmpty');
+
+            if (detectedMedia.length === 0) {
+                container.innerHTML = '';
+                empty.style.display = 'block';
+                updateDownloadBtn();
+                return;
+            }
+
+            empty.style.display = 'none';
+
+            const streams = detectedMedia.filter(i => i.type === 'stream');
+            const videos = detectedMedia.filter(i => i.type === 'video');
+            const audios = detectedMedia.filter(i => i.type === 'audio');
+            const images = detectedMedia.filter(i => i.type === 'image');
+
+            let html = '';
+
+            if (streams.length > 0) {
+                html += `
+                    <div style="margin-bottom: 24px;">
+                        <div style="font-size: 11px; font-weight: 700; color: #ff4444; text-transform: uppercase; margin-bottom: 12px; padding: 0 4px; display: flex; justify-content: space-between;">
+                            <span>🔴 Streams (HLS/DASH)</span>
+                            <span>${streams.length}</span>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            ${detectedMedia.map((item, idx) => item.type === 'stream' ? renderStreamItem(item, idx) : '').join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (videos.length > 0) {
+                html += `
+                    <div style="margin-bottom: 24px;">
+                        <div style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; margin-bottom: 12px; padding: 0 4px; display: flex; justify-content: space-between;">
+                            <span>🎬 Videos</span>
+                            <span>${videos.length}</span>
+                        </div>
+                        <div class="media-grid">
+                            ${detectedMedia.map((item, idx) => item.type === 'video' ? renderItem(item, idx) : '').join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (audios.length > 0) {
+                html += `
+                    <div style="margin-bottom: 24px;">
+                        <div style="font-size: 11px; font-weight: 700; color: #4a9eff; text-transform: uppercase; margin-bottom: 12px; padding: 0 4px; display: flex; justify-content: space-between;">
+                            <span>🎵 Audio</span>
+                            <span>${audios.length}</span>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            ${detectedMedia.map((item, idx) => item.type === 'audio' ? renderStreamItem(item, idx) : '').join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (images.length > 0) {
+                html += `
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; margin-bottom: 12px; padding: 0 4px; display: flex; justify-content: space-between;">
+                            <span>🖼️ Images</span>
+                            <span>${images.length}</span>
+                        </div>
+                        <div class="media-grid">
+                            ${detectedMedia.map((item, idx) => item.type === 'image' ? renderItem(item, idx) : '').join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+            updateDownloadBtn();
+        }
+
+        function renderStreamItem(item, idx) {
+            const isStream = item.type === 'stream';
+            const accent = isStream ? '#ff4444' : '#4a9eff';
+            const icon = isStream ? '🔴' : '🎵';
+            return `
+                <div class="media-item" onclick="toggleMediaSelection(${idx}, this)"
+                     style="aspect-ratio: auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-color: ${accent}33; background: ${accent}0a;">
+                    <span style="font-size: 16px; flex-shrink: 0;">${icon}</span>
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="font-size: 11px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.name}</div>
+                        <div style="font-size: 9px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;">${item.url}</div>
+                    </div>
+                    <button onclick="event.stopPropagation(); copyUrl('${item.url.replace(/'/g, "\\'")}')" 
+                            style="flex-shrink: 0; background: ${accent}22; border: 1px solid ${accent}44; color: ${accent}; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 10px; font-weight: 600;">
+                        📋 Copy
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderItem(item, idx) {
+            let variantHtml = '';
+            if (item.type === 'video' && item.variants && item.variants.length > 1) {
+                variantHtml = `<select class="quality-select" onclick="event.stopPropagation();" onchange="updateVariantUrl(${idx}, this)" style="position:absolute; bottom:4px; right:4px; background:rgba(0,0,0,0.8); color:var(--text-main); border:1px solid var(--border); border-radius:4px; padding:2px; font-size:9px; z-index:10; max-width:90%; cursor:pointer;">`;
+                item.variants.forEach((v, vidx) => {
+                    let selected = vidx === 0 ? 'selected' : '';
+                    variantHtml += `<option value="${v.url}" ${selected}>${v.quality || 'Auto'}</option>`;
+                });
+                variantHtml += `</select>`;
+                item.url = item.variants[0].url;
+            }
+
+            return `
+                <div class="media-item" onclick="toggleMediaSelection(${idx}, this)" style="position:relative;">
+                    ${item.type === 'image'
+                    ? `<img src="${item.url}" onerror="this.src='https://via.placeholder.com/100?text=Error'">`
+                    : `<video src="${item.url}"></video>`}
+                    <span class="type-icon">${item.type === 'image' ? '🖼️' : '🎬'}</span>
+                    ${variantHtml}
+                </div>
+            `;
+        }
+
+        function updateVariantUrl(idx, selectEl) {
+            detectedMedia[idx].url = selectEl.value;
+            const container = selectEl.closest('.media-item');
+            const video = container.querySelector('video');
+            if (video) video.src = selectEl.value;
+        }
+
+        function copyUrl(url) {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(url).then(() => {
+                    showToast('URL copied!');
+                }).catch(() => fallbackCopy(url));
+            } else {
+                fallbackCopy(url);
+            }
+        }
+
+        function fallbackCopy(url) {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('URL copied!');
+        }
+
+        function showToast(msg) {
+            let toast = document.getElementById('snifferToast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'snifferToast';
+                toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#00ffa3;color:#000;padding:6px 16px;border-radius:6px;font-size:12px;font-weight:600;opacity:0;transition:opacity 0.3s;z-index:999;pointer-events:none;';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; }, 1500);
+        }
+
+        function toggleMediaSelection(idx, el) {
+            if (selectedMedia.has(idx)) {
+                selectedMedia.delete(idx);
+                el.classList.remove('selected');
+            } else {
+                selectedMedia.add(idx);
+                el.classList.add('selected');
+            }
+            updateDownloadBtn();
+        }
+
+        function selectAllMedia() {
+            const items = document.querySelectorAll('.media-item');
+            if (selectedMedia.size === detectedMedia.length && detectedMedia.length > 0) {
+                selectedMedia.clear();
+                items.forEach(el => el.classList.remove('selected'));
+            } else {
+                detectedMedia.forEach((_, idx) => selectedMedia.add(idx));
+                items.forEach(el => el.classList.add('selected'));
+            }
+            updateDownloadBtn();
+        }
+
+        function clearMedia() {
+            detectedMedia = [];
+            selectedMedia.clear();
+            renderMediaGrid([]);
+        }
+
+        function updateDownloadBtn() {
+            const btn = document.getElementById('downloadMediaBtn');
+            btn.disabled = selectedMedia.size === 0;
+            btn.textContent = selectedMedia.size > 0 ? `Download ${selectedMedia.size} Items` : 'Download All';
+        }
+
+        function downloadAllMedia() {
+            const items = selectedMedia.size > 0
+                ? Array.from(selectedMedia).map(idx => ({ url: detectedMedia[idx].url, name: detectedMedia[idx].name }))
+                : detectedMedia.map(item => ({ url: item.url, name: item.name }));
+
+            if (items.length === 0) return;
+            window.ipc.postMessage('media:download_items:' + JSON.stringify({ items, pageUrl: currentPageUrl }));
+
+            const btn = document.getElementById('downloadMediaBtn');
+            const originalText = btn.textContent;
+            btn.textContent = '⌛ Downloading...';
+            btn.disabled = true;
+            setTimeout(() => {
+                btn.textContent = '✅ Sent!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }, 2000);
+            }, 1000);
+        }
+
+        window.addEventListener('message', (event) => {
+            if (event.data.type === 'mediaResults') {
+                currentPageUrl = event.data.pageUrl || '';
+                renderMediaGrid(event.data.media);
+            }
+        });
+    </script>
+</body>
+
+</html>

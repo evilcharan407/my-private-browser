@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoHA Private Vault</title>
+    <style>
+        :root {
+            --bg: #050a14;
+            --surface: rgba(255, 255, 255, 0.04);
+            --surface-hover: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 255, 255, 0.1);
+            --accent: #00ffa3;
+            --accent-glow: rgba(0, 255, 163, 0.2);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --danger: #ff5252;
+            --glass: blur(12px);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            background-image: 
+                radial-gradient(circle at top right, rgba(0, 255, 163, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at bottom left, rgba(33, 150, 243, 0.03) 0%, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Generic Card Style */
+        .glass-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            backdrop-filter: var(--glass);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Screens */
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        .header { text-align: center; margin-bottom: 40px; }
+        .logo { font-size: 56px; margin-bottom: 12px; display: inline-block; filter: drop-shadow(0 0 15px var(--accent-glow)); }
+        .title { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+
+        /* Form Controls */
+        .form-group { margin-bottom: 24px; }
+        .form-label { display: block; margin-bottom: 8px; color: var(--text-dim); font-size: 13px; font-weight: 600; text-transform: uppercase; }
+        .input-glass {
+            width: 100%;
+            height: 52px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0 16px;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .input-glass:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+        .btn {
+            height: 52px;
+            padding: 0 24px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary { background: var(--accent); color: #000; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px var(--accent-glow); }
+        .btn-secondary { background: var(--surface); border: 1px solid var(--border); color: #fff; }
+        .btn-secondary:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.2); }
+        .btn-danger { background: rgba(255, 82, 82, 0.1); border: 1px solid rgba(255, 82, 82, 0.3); color: #ff5252; }
+        .btn-danger:hover { background: rgba(255, 82, 82, 0.2); transform: translateY(-2px); }
+
+        /* Dashboard Controls */
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; flex-wrap: wrap; gap: 16px; }
+        .stats-strip { display: flex; gap: 32px; margin-bottom: 32px; padding: 16px 24px; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); }
+        .stat-item { display: flex; flex-direction: column; }
+        .stat-val { font-size: 20px; font-weight: 700; color: var(--accent); }
+        .stat-lbl { font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600; }
+
+        /* File Grid & Cards */
+        .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+        .file-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            position: relative;
+            transition: all 0.3s;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .file-card:hover { border-color: var(--accent); transform: translateY(-4px); background: var(--surface-hover); }
+        .file-card.selected { background: rgba(0, 255, 163, 0.08); border-color: var(--accent); }
+        
+        .file-checkbox { position: absolute; top: 12px; left: 12px; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+        .file-icon { font-size: 40px; margin-bottom: 12px; display: block; text-align: center; }
+        .file-info { text-align: center; }
+        .file-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+        .file-meta { font-size: 11px; color: var(--text-dim); }
+
+        .file-actions { display: flex; justify-content: center; gap: 6px; margin-top: 16px; opacity: 0; transform: translateY(10px); transition: all 0.2s; }
+        .file-card:hover .file-actions { opacity: 1; transform: translateY(0); }
+        .action-btn { width: 32px; height: 32px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .action-btn.view { background: rgba(0, 255, 163, 0.1); color: var(--accent); }
+        .action-btn.download { background: rgba(33, 150, 243, 0.1); color: #2196f3; }
+        .action-btn.delete { background: rgba(255, 82, 82, 0.1); color: #ff5252; }
+        .action-btn:hover { transform: scale(1.1); }
+
+        /* Folder Sections */
+        .folder-group { margin-bottom: 24px; }
+        .folder-head {
+            display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.02); border-radius: 12px; border: 1px solid var(--border);
+            cursor: pointer; margin-bottom: 12px; transition: 0.2s;
+        }
+        .folder-head:hover { background: var(--surface); }
+        .folder-icon { font-size: 20px; color: var(--accent); }
+        .folder-name { flex: 1; font-size: 14px; font-weight: 600; }
+        .folder-count { font-size: 12px; color: var(--text-dim); }
+
+        /* Progress Bar */
+        .progress-overlay {
+            position: fixed; bottom: 32px; left: 32px; right: 32px;
+            background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
+            padding: 20px; display: none; z-index: 1000; box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+        }
+        .progress-bar { height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; margin: 12px 0; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; box-shadow: 0 0 10px var(--accent-glow); }
+
+        /* Preview Modal */
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: none;
+            z-index: 10000; align-items: center; justify-content: center; backdrop-filter: blur(8px);
+        }
+        .modal-content { max-width: 90vw; max-height: 85vh; border-radius: 16px; overflow: hidden; position: relative; }
+        .modal-close { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; background: #fff; color: #000; border: none; border-radius: 50%; cursor: pointer; font-size: 20px; font-weight: bold; z-index: 10; }
+        
+        .back-btn { position: fixed; top: 24px; left: 24px; width: 44px; height: 44px; background: var(--surface); border: 1px solid var(--border); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; transition: 0.2s; }
+        .back-btn:hover { background: var(--accent); color: #000; transform: scale(1.1); }
+
+        .empty-state { text-align: center; padding: 60px 0; color: var(--text-dim); }
+        .empty-icon { font-size: 64px; opacity: 0.2; margin-bottom: 16px; }
+
+        .bulk-bar {
+            display: none; align-items: center; gap: 20px; padding: 12px 24px;
+            background: rgba(33, 150, 243, 0.1); border: 1px solid rgba(33, 150, 243, 0.3);
+            border-radius: 16px; margin-bottom: 24px;
+        }
+
+        @media (max-width: 600px) { .dashboard-header { flex-direction: column; align-items: stretch; } }
+    </style>
+</head>
+<body>
+    <button class="back-btn" onclick="window.ipc.postMessage('home')">←</button>
+
+    <div class="container">
+        <!-- SETUP SCREEN -->
+        <div id="setupScreen" class="screen">
+            <div class="header">
+                <span class="logo">🔐</span>
+                <h1 class="title">Forge Your Vault</h1>
+                <p style="color: var(--text-dim); margin-top: 8px;">Create an unbreakable local storage for your files.</p>
+            </div>
+            <div class="glass-card">
+                <div style="background: rgba(255, 171, 0, 0.05); border: 1px solid rgba(255, 171, 0, 0.2); padding: 16px; border-radius: 12px; margin-bottom: 24px;">
+                    <p style="color: #ffab00; font-size: 13px; font-weight: 500;">
+                        ⚠️ NO RECOVERY: If you lose this passkey, your data is gone forever.
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Create Passkey (6-8 chars)</label>
+                    <input type="password" id="setupPasskey" class="input-glass" placeholder="Your secret key..." maxlength="8">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Confirm Passkey</label>
+                    <input type="password" id="confirmPasskey" class="input-glass" placeholder="Confirm your key..." maxlength="8">
+                </div>
+                <button class="btn btn-primary" style="width: 100%;" onclick="initVault()">Initialize Secure Storage</button>
+            </div>
+        </div>
+
+        <!-- LOGIN SCREEN -->
+        <div id="loginScreen" class="screen">
+            <div class="header">
+                <span class="logo">🔐</span>
+                <h1 class="title">Unlock Vault</h1>
+                <p style="color: var(--text-dim); margin-top: 8px;">Enter your key to access encrypted files.</p>
+            </div>
+            <div class="glass-card" style="max-width: 480px; margin: 0 auto;">
+                <div class="form-group">
+                    <label class="form-label">Security Passkey</label>
+                    <input type="password" id="loginPasskey" class="input-glass" placeholder="••••••••" maxlength="8" onkeypress="if(event.key==='Enter')unlockVault()">
+                </div>
+                <button class="btn btn-primary" style="width: 100%;" onclick="unlockVault()">Unlock Storage</button>
+            </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="dashboardScreen" class="screen">
+            <div class="dashboard-header">
+                <h2 class="title" style="font-size: 24px;">🗄️ Secure Storage</h2>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="uploadFile()">+ File</button>
+                    <button class="btn btn-secondary" onclick="uploadFolder()">+ Folder</button>
+                    <button class="btn btn-danger" onclick="confirmEmptyVault()">Empty</button>
+                    <button class="btn btn-secondary" style="width: 44px; padding: 0;" onclick="lockVault()" title="Lock">🔒</button>
+                </div>
+            </div>
+
+            <div class="bulk-bar" id="bulkBar">
+                <span id="bulkCount" style="font-weight: 700; color: #2196f3;">0 selected</span>
+                <div style="flex: 1;"></div>
+                <button class="btn btn-danger" style="height: 36px; font-size: 12px;" onclick="deleteSelected()">Delete Selected</button>
+                <button class="btn btn-secondary" style="height: 36px; font-size: 12px;" onclick="clearSelection()">Cancel</button>
+            </div>
+
+            <div class="stats-strip">
+                <div class="stat-item">
+                    <span class="stat-val" id="fileCount">0</span>
+                    <span class="stat-lbl">Items</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-val" id="totalSize">0 B</span>
+                    <span class="stat-lbl">Occupied</span>
+                </div>
+            </div>
+
+            <div id="fileGrid" class="file-grid"></div>
+
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <div class="empty-icon">📁</div>
+                <p>Vault is empty. Drag files here or use the buttons above.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROGRESS OVERLAY -->
+    <div id="progressOverlay" class="progress-overlay">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span id="progressText" style="font-size: 13px; font-weight: 600;">Uploading...</span>
+            <button class="btn btn-secondary" style="height: 32px; font-size: 11px;" onclick="cancelUpload()">Cancel</button>
+        </div>
+        <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+        </div>
+    </div>
+
+    <!-- MODAL -->
+    <div id="previewModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closePreview()">✕</button>
+            <div id="previewContainer" style="padding: 20px;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPasskey = '';
+        let selectedIds = new Set();
+        let currentFiles = [];
+
+        window.onload = () => window.ipc.postMessage('vault:check');
+        window.addEventListener('message', e => handleResponse(e.data));
+
+        function handleResponse(data) {
+            if (typeof data === 'string') data = JSON.parse(data);
+            switch (data.type) {
+                case 'vault_status': show(data.exists ? 'loginScreen' : 'setupScreen'); break;
+                case 'vault_init_success': 
+                    currentPasskey = document.getElementById('setupPasskey').value;
+                    show('dashboardScreen'); load(); break;
+                case 'vault_unlock_success':
+                    currentPasskey = document.getElementById('loginPasskey').value;
+                    show('dashboardScreen'); load(); break;
+                case 'vault_files': render(data.files); break;
+                case 'vault_file_added': case 'vault_file_deleted': load(); break;
+                case 'vault_error': alert('Vault Error: ' + data.message); break;
+                case 'vault_upload_progress': 
+                    updateUploadProgress(data.current, data.total, data.name); break;
+                case 'vault_upload_complete': 
+                    handleFolderUploadComplete(data.count); break;
+                case 'vault_preview':
+                    handlePreviewData(data.fileType, data.data, data.name); break;
+            }
+        }
+
+        function show(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function initVault() {
+            const pk = document.getElementById('setupPasskey').value;
+            if (pk !== document.getElementById('confirmPasskey').value) return alert('Passkeys mismatch');
+            if (pk.length < 6) return alert('Min 6 chars required');
+            window.ipc.postMessage('vault:init:' + pk);
+        }
+
+        function unlockVault() {
+            const pk = document.getElementById('loginPasskey').value;
+            window.ipc.postMessage('vault:unlock:' + pk);
+        }
+
+        function lockVault() { currentPasskey = ''; show('loginScreen'); }
+        function load() { window.ipc.postMessage('vault:list:' + currentPasskey); }
+        function uploadFile() { window.ipc.postMessage('vault:upload:' + currentPasskey); }
+        function uploadFolder() { window.ipc.postMessage('vault:upload_folder:' + currentPasskey); }
+        function cancelUpload() { window.ipc.postMessage('vault:cancel_upload'); }
+        function downloadFile(id) { window.ipc.postMessage('vault:download:' + currentPasskey + ':' + id); }
+        function deleteFile(id) { if(confirm('Permanently delete?')) window.ipc.postMessage('vault:delete:' + currentPasskey + ':' + id); }
+        function deleteSelected() { 
+            if(confirm(`Delete ${selectedIds.size} files?`)) {
+                window.ipc.postMessage(`vault:delete_bulk:${currentPasskey}:${JSON.stringify(Array.from(selectedIds))}`);
+                selectedIds.clear(); updateBulk();
+            }
+        }
+        function clearSelection() { selectedIds.clear(); updateBulk(); render(currentFiles); }
+        function confirmEmptyVault() { if(prompt('Type DELETE to empty vault') === 'DELETE') window.ipc.postMessage('vault:empty:' + currentPasskey); }
+
+        function toggleSelect(id) {
+            if (selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            updateBulk(); render(currentFiles);
+        }
+
+        function updateBulk() {
+            const bar = document.getElementById('bulkBar');
+            document.getElementById('bulkCount').textContent = `${selectedIds.size} selected`;
+            bar.style.display = selectedIds.size > 0 ? 'flex' : 'none';
+        }
+
+        function render(files) {
+            currentFiles = files || [];
+            const grid = document.getElementById('fileGrid');
+            const empty = document.getElementById('emptyState');
+            
+            document.getElementById('fileCount').textContent = currentFiles.length;
+            const bytes = currentFiles.reduce((s, f) => s + f.size, 0);
+            document.getElementById('totalSize').textContent = formatSize(bytes);
+
+            if (currentFiles.length === 0) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+
+            const folders = {};
+            const roots = [];
+            currentFiles.forEach(f => {
+                if (f.folder_path) {
+                    if (!folders[f.folder_path]) folders[f.folder_path] = [];
+                    folders[f.folder_path].push(f);
+                } else roots.push(f);
+            });
+
+            let html = '';
+            Object.keys(folders).sort().forEach(path => {
+                const group = folders[path];
+                html += `
+                    <div class="folder-group">
+                        <div class="folder-head" onclick="toggleFolder('${path}')">
+                            <span class="folder-icon">📁</span>
+                            <span class="folder-name">${path}</span>
+                            <span class="folder-count">${group.length} items</span>
+                        </div>
+                        <div class="file-grid" id="folder_${path}">
+                            ${group.map(f => renderCard(f)).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (roots.length > 0) {
+                html += `<div class="file-grid">${roots.map(f => renderCard(f)).join('')}</div>`;
+            }
+            grid.innerHTML = html;
+        }
+
+        function renderCard(f) {
+            const sel = selectedIds.has(f.id);
+            return `
+                <div class="file-card ${sel ? 'selected' : ''}" onclick="toggleSelect('${f.id}')">
+                    <input type="checkbox" class="file-checkbox" ${sel ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelect('${f.id}')">
+                    <span class="file-icon">${getIcon(f.file_type)}</span>
+                    <div class="file-info">
+                        <div class="file-name" title="${f.original_name}">${f.original_name}</div>
+                        <div class="file-meta">${formatSize(f.size)}</div>
+                    </div>
+                    <div class="file-actions" onclick="event.stopPropagation()">
+                        <button class="action-btn view" onclick="viewFile('${f.id}', '${f.original_name}', '${f.file_type}')">👁️</button>
+                        <button class="action-btn download" onclick="downloadFile('${f.id}')">⬇️</button>
+                        <button class="action-btn delete" onclick="deleteFile('${f.id}')">🗑️</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getIcon(t) {
+            t = t.toLowerCase();
+            if (['jpg','png','gif','webp','svg'].includes(t)) return '🖼️';
+            if (['mp4','mov','webm'].includes(t)) return '🎬';
+            if (['mp3','wav','flac'].includes(t)) return '🎵';
+            if (['pdf','doc','txt'].includes(t)) return '📄';
+            return '📁';
+        }
+
+        function formatSize(b) {
+            if (!b) return '0 B';
+            const k = 1024, i = Math.floor(Math.log(b)/Math.log(k));
+            return (b/Math.pow(k,i)).toFixed(1) + ' ' + ['B','KB','MB','GB'][i];
+        }
+
+        function toggleFolder(id) {
+            const el = document.getElementById('folder_' + id);
+            el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+        }
+
+        function viewFile(id, name, type) {
+            document.getElementById('previewContainer').innerHTML = 'Loading...';
+            document.getElementById('previewModal').style.display = 'flex';
+            window.ipc.postMessage('vault:view:' + currentPasskey + ':' + id);
+        }
+
+        function closePreview() { document.getElementById('previewModal').style.display = 'none'; }
+
+        function handlePreviewData(type, b64, name) {
+            const container = document.getElementById('previewContainer');
+            type = type.toLowerCase();
+            if (['jpg','png','gif','webp','svg','ico','bmp'].includes(type)) {
+                container.innerHTML = `<img src="data:image/${type === 'svg' ? 'svg+xml' : type};base64,${b64}" style="max-width:100%; max-height:70vh;">`;
+            } else if (['mp4','webm','mov'].includes(type)) {
+                container.innerHTML = `<video controls autoplay style="max-width:100%; max-height:70vh;"><source src="data:video/mp4;base64,${b64}"></video>`;
+            } else if (['mp3','wav'].includes(type)) {
+                container.innerHTML = `<audio controls autoplay><source src="data:audio/mpeg;base64,${b64}"></audio>`;
+            } else if (['txt','md','json','rs','js','html','css'].includes(type)) {
+                container.innerHTML = `<pre style="color:#fff; background:rgba(0,0,0,0.5); padding:20px; border-radius:12px; max-height:70vh; overflow:auto; white-space:pre-wrap;">${atob(b64)}</pre>`;
+            } else {
+                container.innerHTML = '<div style="text-align:center; padding:40px;">No preview available for this file type.</div>';
+            }
+        }
+
+        function updateUploadProgress(curr, total, name) {
+            const ov = document.getElementById('progressOverlay');
+            ov.style.display = 'block';
+            document.getElementById('progressFill').style.width = (curr/total*100) + '%';
+            document.getElementById('progressText').textContent = `Syncing: ${name} (${curr}/${total})`;
+            if (curr >= total) setTimeout(() => ov.style.display = 'none', 1000);
+        }
+
+        function handleFolderUploadComplete(c) {
+            document.getElementById('progressFill').style.width = '100%';
+            document.getElementById('progressText').textContent = `Successfully synced ${c} items.`;
+            setTimeout(() => { document.getElementById('progressOverlay').style.display = 'none'; load(); }, 2000);
+        }
+    </script>
+</body>
+</html>

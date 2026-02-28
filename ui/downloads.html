@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Downloads</title>
+    <style>
+        :root {
+            --bg-deep: #050a14;
+            --surface: rgba(255, 255, 255, 0.05);
+            --surface-hover: rgba(255, 255, 255, 0.08);
+            --accent: #00ffa3;
+            --accent-glow: rgba(0, 255, 163, 0.2);
+            --text-main: #e0e0e0;
+            --text-dim: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+            --glass: blur(12px);
+            --danger: #ff5252;
+            --warn: #ffab00;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border);
+            backdrop-filter: var(--glass);
+        }
+
+        .header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .close-btn {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 82, 82, 0.15);
+            color: var(--danger);
+        }
+
+        .list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            transition: 0.2s;
+        }
+
+        .item:hover {
+            background: var(--surface-hover);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .filename {
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .status {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-dim);
+        }
+
+        .status.active {
+            color: var(--accent);
+        }
+
+        .status.paused {
+            color: var(--warn);
+        }
+
+        .status.error {
+            color: var(--danger);
+        }
+
+        .progress-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.2s linear;
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .progress-fill.paused {
+            background: var(--warn);
+            box-shadow: none;
+        }
+
+        .progress-fill.error {
+            background: var(--danger);
+            box-shadow: none;
+        }
+
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .action-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.2s;
+        }
+
+        .action-btn:hover {
+            background: var(--surface-hover);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .action-btn svg {
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-dim);
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <div class="title">⬇️ Downloads</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <button class="action-btn" onclick="clearDownloads()" title="Clear List"
+                style="width:auto; padding:0 8px; font-size:10px; height:24px;">Clear</button>
+            <button class="close-btn" onclick="window.ipc.postMessage('downloads:close')">×</button>
+        </div>
+    </div>
+
+    <div class="list" id="downloadList">
+        <div class="empty">No active downloads</div>
+    </div>
+
+    <script>
+        // State
+        let downloads = {};
+
+        window.addEventListener('message', event => {
+            const msg = event.data;
+            if (msg.type === 'downloadUpdate') {
+                updateDownload(msg.data);
+            }
+        });
+
+        function updateDownload(data) {
+            downloads[data.id] = Object.assign(downloads[data.id] || {}, data);
+            data = downloads[data.id];
+
+            const list = document.getElementById('downloadList');
+            const empty = document.querySelector('.empty');
+            if (empty) empty.style.display = 'none';
+
+            let el = document.getElementById(`dl-${data.id}`);
+            if (!el) {
+                el = createItem(data);
+                list.prepend(el); // Newest first
+            }
+
+            // Update UI
+            const fill = el.querySelector('.progress-fill');
+            const status = el.querySelector('.status');
+            const meta = el.querySelector('.meta');
+            const btnPause = el.querySelector('.btn-pause');
+
+            fill.style.width = `${data.percent || 0}%`;
+            status.textContent = data.status;
+
+            // Format meta
+            const speed = data.speed !== undefined ? formatSpeed(data.speed) : '-- KB/s';
+            const total = data.total ? formatSize(data.total) : 'Unknown';
+            const current = data.current ? formatSize(data.current) : '0 B';
+            meta.innerHTML = `<span>${current} / ${total}</span> <span>${speed}</span>`;
+
+            // Style updates
+            fill.className = 'progress-fill'; // Reset
+            status.className = 'status';
+            const s = data.status.toLowerCase();
+
+            btnPause.style.display = 'flex';
+            if (s.includes('downloading')) {
+                status.classList.add('active');
+                btnPause.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+            } else if (s.includes('paused')) {
+                status.classList.add('paused');
+                fill.classList.add('paused');
+                btnPause.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+            } else if (s.includes('complete')) {
+                status.classList.add('active');
+                status.style.color = '#00ffa3';
+                btnPause.style.display = 'none';
+            } else if (s.includes('error') || s.includes('cancel')) {
+                status.classList.add('error');
+                fill.classList.add('error');
+                btnPause.style.display = 'none';
+                if (data.url) el.querySelector('.btn-retry').style.display = 'flex';
+            }
+        }
+
+        function createItem(data) {
+            const div = document.createElement('div');
+            div.id = `dl-${data.id}`;
+            div.className = 'item';
+            div.innerHTML = `
+                <div class="item-header">
+                    <div class="filename" title="${data.filename}">${data.filename}</div>
+                    <div class="status">${data.status}</div>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" style="width: 0%"></div>
+                </div>
+                <div class="meta">
+                    <span>Waiting...</span> <span>-- KB/s</span>
+                </div>
+                <div class="actions">
+                    <button class="action-btn btn-retry" onclick="retryDownload('${data.id}')" title="Retry" style="display:none;">
+                        <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    </button>
+                    <button class="action-btn btn-pause" onclick="togglePause('${data.id}')" title="Pause/Resume">
+                        <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    </button>
+                    <button class="action-btn" onclick="openFolder('${data.id}')" title="Open Folder">
+                        <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
+                    </button>
+                    <button class="action-btn" onclick="cancelDownload('${data.id}')" title="Cancel/Remove">
+                        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    </button>
+                </div>
+            `;
+            return div;
+        }
+
+        function togglePause(id) { window.ipc.postMessage(`download:toggle:${id}`); }
+        function cancelDownload(id) { window.ipc.postMessage(`download:cancel:${id}`); }
+        function retryDownload(id) {
+            const data = downloads[id];
+            if (data && data.url) {
+                cancelDownload(id);
+                // Clean up DOM immediately since ID will change
+                const el = document.getElementById(`dl-${id}`);
+                if (el) el.remove();
+                window.ipc.postMessage('media:download_items:' + JSON.stringify({
+                    items: [{ url: data.url, name: data.filename }],
+                    pageUrl: data.pageUrl || ''
+                }));
+            }
+        }
+        function openFolder(id) { window.ipc.postMessage(`download:open_folder:${id}`); }
+
+        function clearDownloads() {
+            downloads = {};
+            document.getElementById('downloadList').innerHTML = '<div class="empty">No active downloads</div>';
+            window.ipc.postMessage('download:clear_all');
+        }
+
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024, i = Math.floor(Math.log(bytes) / Math.log(k));
+            return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i];
+        }
+
+        function formatSpeed(bytesPerSec) {
+            return formatSize(bytesPerSec) + '/s';
+        }
+    </script>
+</body>
+
+</html>

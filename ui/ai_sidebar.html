@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --surface: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.08);
+            --accent: #00ffa3;
+            --text: #fff;
+            --text-dim: #64748b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 28px;
+            height: 28px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-dim);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 80, 80, 0.2);
+            color: #ff5050;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 24px;
+            max-width: 340px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .welcome-icon {
+            font-size: 40px;
+            filter: drop-shadow(0 0 12px rgba(0, 255, 163, 0.3));
+        }
+
+        .welcome-title {
+            font-size: 16px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .welcome-subtitle {
+            font-size: 11px;
+            color: var(--text-dim);
+            line-height: 1.4;
+        }
+
+        .services {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .service-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .service-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .service-btn:active {
+            transform: scale(0.98);
+        }
+
+        .service-btn.selected {
+            background: rgba(0, 255, 163, 0.1);
+            border-color: rgba(0, 255, 163, 0.3);
+        }
+
+        .service-icon {
+            font-size: 18px;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .service-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .service-name {
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .service-desc {
+            font-size: 9px;
+            color: var(--text-dim);
+            margin-top: 1px;
+        }
+
+        /* Send-to-AI Mode */
+        .send-mode {
+            display: none;
+        }
+
+        .send-mode.active {
+            display: flex;
+        }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            align-self: flex-start;
+            margin-bottom: -8px;
+        }
+
+        .prompt-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .prompt-btn {
+            flex: 1;
+            min-width: 45%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-dim);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .prompt-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+
+        .prompt-btn.selected {
+            background: rgba(0, 255, 163, 0.1);
+            border-color: rgba(0, 255, 163, 0.3);
+            color: var(--accent);
+        }
+
+        .send-action-btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent);
+            color: #000;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 4px;
+        }
+
+        .send-action-btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        .send-action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .privacy-note {
+            font-size: 9px;
+            color: var(--text-dim);
+            opacity: 0.5;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <button class="close-btn" onclick="window.ipc.postMessage('ai:toggle')" title="Close">✕</button>
+
+    <!-- Normal Browse Mode -->
+    <div class="container" id="browseMode">
+        <div class="welcome-icon">🤖</div>
+        <div class="welcome-title">AI Assistant</div>
+        <div class="welcome-subtitle">Pick an AI service to chat with while browsing.</div>
+        <div class="services" id="serviceList">
+            <button class="service-btn" onclick="loadAI('https://gemini.google.com')">
+                <span class="service-icon">✨</span>
+                <div class="service-info">
+                    <div class="service-name">Google Gemini</div>
+                    <div class="service-desc">Multimodal AI</div>
+                </div>
+            </button>
+            <button class="service-btn" onclick="loadAI('https://chatgpt.com')">
+                <span class="service-icon">🧠</span>
+                <div class="service-info">
+                    <div class="service-name">ChatGPT</div>
+                    <div class="service-desc">OpenAI conversational AI</div>
+                </div>
+            </button>
+            <button class="service-btn" onclick="loadAI('https://chat.deepseek.com')">
+                <span class="service-icon">🔍</span>
+                <div class="service-info">
+                    <div class="service-name">DeepSeek</div>
+                    <div class="service-desc">Advanced reasoning AI</div>
+                </div>
+            </button>
+            <button class="service-btn" onclick="loadAI('https://copilot.microsoft.com')">
+                <span class="service-icon">🪟</span>
+                <div class="service-info">
+                    <div class="service-name">Microsoft Copilot</div>
+                    <div class="service-desc">Bing-powered assistant</div>
+                </div>
+            </button>
+            <button class="service-btn" onclick="loadAI('https://claude.ai')">
+                <span class="service-icon">🎭</span>
+                <div class="service-info">
+                    <div class="service-name">Claude</div>
+                    <div class="service-desc">Anthropic AI</div>
+                </div>
+            </button>
+        </div>
+        <div class="privacy-note">🔒 LoHA does not log your AI chats.</div>
+    </div>
+
+    <!-- Send Page to AI Mode -->
+    <div class="container send-mode" id="sendMode">
+        <div class="welcome-icon">📝</div>
+        <div class="welcome-title">Send Page to AI</div>
+        <div class="welcome-subtitle" id="pagePreview">Loading page text...</div>
+
+        <div class="section-label">What should AI do?</div>
+        <div class="prompt-options" id="promptOptions">
+            <button class="prompt-btn selected" data-prompt="Summarize" onclick="selectPrompt(this)">📋
+                Summarize</button>
+            <button class="prompt-btn" data-prompt="Explain" onclick="selectPrompt(this)">💡 Explain</button>
+            <button class="prompt-btn" data-prompt="Translate to English" onclick="selectPrompt(this)">🌐
+                Translate</button>
+            <button class="prompt-btn" data-prompt="Find key points" onclick="selectPrompt(this)">🔑 Key Points</button>
+            <button class="prompt-btn" data-prompt="Rewrite simply" onclick="selectPrompt(this)">✏️ Simplify</button>
+            <button class="prompt-btn" data-prompt="Custom" onclick="selectPrompt(this)">💬 Custom</button>
+        </div>
+
+        <div class="section-label">Send to</div>
+        <div class="services" id="sendServiceList">
+            <button class="service-btn selected" data-url="https://gemini.google.com" onclick="selectService(this)">
+                <span class="service-icon">✨</span>
+                <div class="service-info">
+                    <div class="service-name">Gemini</div>
+                </div>
+            </button>
+            <button class="service-btn" data-url="https://chatgpt.com" onclick="selectService(this)">
+                <span class="service-icon">🧠</span>
+                <div class="service-info">
+                    <div class="service-name">ChatGPT</div>
+                </div>
+            </button>
+            <button class="service-btn" data-url="https://chat.deepseek.com" onclick="selectService(this)">
+                <span class="service-icon">🔍</span>
+                <div class="service-info">
+                    <div class="service-name">DeepSeek</div>
+                </div>
+            </button>
+        </div>
+
+        <button class="send-action-btn" id="sendBtn" onclick="doSend()">🚀 Send to AI</button>
+        <div class="privacy-note">AI sidebar will open, paste your text, and auto-submit.</div>
+    </div>
+
+    <script>
+        let pageText = '';
+        let pageTitle = '';
+        let selectedPrompt = 'Summarize';
+        let selectedServiceUrl = 'https://gemini.google.com';
+
+        function loadAI(url) {
+            window.ipc.postMessage('ai:load:' + url);
+        }
+
+        function selectPrompt(btn) {
+            document.querySelectorAll('.prompt-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedPrompt = btn.getAttribute('data-prompt');
+        }
+
+        function selectService(btn) {
+            document.querySelectorAll('#sendServiceList .service-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedServiceUrl = btn.getAttribute('data-url');
+        }
+
+        function doSend() {
+            let prompt;
+            if (selectedPrompt === 'Custom') {
+                prompt = pageText;
+            } else {
+                prompt = selectedPrompt + ' the following article titled "' + pageTitle + '":\n\n' + pageText;
+            }
+            // Send to Rust: auto-load service + inject + auto-submit
+            window.ipc.postMessage('ai:send_final:' + selectedServiceUrl + '|||' + prompt);
+        }
+
+        // Called from Rust when user clicks "Send Page to AI" in context menu
+        function showSendMode(title, text, lastService) {
+            pageTitle = title;
+            pageText = text;
+            document.getElementById('browseMode').style.display = 'none';
+            document.getElementById('sendMode').classList.add('active');
+            document.getElementById('pagePreview').textContent = '"' + title + '" — ' + text.substring(0, 100) + '...';
+
+            // Pre-select the last used service
+            if (lastService) {
+                selectedServiceUrl = lastService;
+                document.querySelectorAll('#sendServiceList .service-btn').forEach(b => {
+                    b.classList.remove('selected');
+                    if (b.getAttribute('data-url') === lastService) {
+                        b.classList.add('selected');
+                    }
+                });
+            }
+        }
+
+        // Listen for page data from Rust
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'send_page') {
+                showSendMode(e.data.title, e.data.text);
+            }
+        });
+    </script>
+</body>
+
+</html>

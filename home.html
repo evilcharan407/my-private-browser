@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            background-color: #202124;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            position: relative;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-weight: lighter;
+            letter-spacing: 2px;
+        }
+
+        .search-container {
+            width: 60%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border-radius: 30px;
+            border: 1px solid #5f6368;
+            background: #303134;
+            color: white;
+            font-size: 18px;
+            outline: none;
+            text-align: center;
+        }
+
+        input:focus {
+            background: #3c4043;
+            border-color: #8ab4f8;
+        }
+
+        .engines {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .engine-btn {
+            background: #303134;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            /* Invisible border by default */
+            transition: 0.2s;
+            text-align: center;
+            width: 80px;
+            opacity: 0.7;
+        }
+
+        .engine-btn:hover {
+            opacity: 1;
+            transform: translateY(-2px);
+        }
+
+        /* The Blue Outline for the selected engine */
+        .engine-btn.selected {
+            border-color: #8ab4f8;
+            opacity: 1;
+            background: #3c4043;
+            box-shadow: 0 0 10px rgba(138, 180, 248, 0.2);
+        }
+
+        .logo {
+            font-size: 24px;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .name {
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        /* Privacy Vault Button */
+        .vault-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            box-shadow: 0 4px 20px rgba(76, 175, 80, 0.4);
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .vault-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 30px rgba(76, 175, 80, 0.6);
+        }
+
+        .vault-btn:active {
+            transform: scale(0.95);
+        }
+
+        .vault-tooltip {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            background: #333;
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .vault-btn:hover+.vault-tooltip {
+            opacity: 1;
+        }
+
+        /* Animated tooltip */
+        @keyframes floatTooltip {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-5px);
+            }
+        }
+
+        .vault-tooltip.animated {
+            opacity: 1;
+            animation: floatTooltip 2s ease-in-out infinite;
+            background: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+    </style>
+</head>
+
+<body>
+    <h1>LoHA Privacy Browser</h1>
+
+    <div class="search-container">
+        <input type="text" id="query" placeholder="Search Google..." autofocus>
+
+        <div class="engines">
+            <div class="engine-btn" id="btn-duck" onclick="selectEngine('duck')">
+                <span class="logo">🦆</span>
+                <span class="name">DuckDuckGo</span>
+            </div>
+            <div class="engine-btn selected" id="btn-google" onclick="selectEngine('google')">
+                <span class="logo">G</span>
+                <span class="name">Google</span>
+            </div>
+            <div class="engine-btn" id="btn-brave" onclick="selectEngine('brave')">
+                <span class="logo">🦁</span>
+                <span class="name">Brave</span>
+            </div>
+            <div class="engine-btn" id="btn-bing" onclick="selectEngine('bing')">
+                <span class="logo">B</span>
+                <span class="name">Bing</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Private Vault Button -->
+    <button class="vault-btn" onclick="openVault()" title="Private Vault">🔐</button>
+    <div class="vault-tooltip animated">🔒 Store Privately</div>
+
+
+    <script>
+        const input = document.getElementById('query');
+        // 1. Set Google as the default engine variable
+        let currentEngine = 'google';
+
+        // 2. Function to handle selection (Visuals + Logic)
+        function selectEngine(engineName) {
+            currentEngine = engineName;
+
+            // Remove 'selected' class from all buttons
+            document.querySelectorAll('.engine-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+
+            // Add 'selected' class to the clicked button
+            document.getElementById('btn-' + engineName).classList.add('selected');
+
+            // Update placeholder text
+            const names = {
+                'duck': 'Search DuckDuckGo...',
+                'google': 'Search Google...',
+                'brave': 'Search Brave...',
+                'bing': 'Search Bing...'
+            };
+            input.placeholder = names[engineName];
+            input.focus();
+        }
+
+        // 3. Search Function
+        function performSearch() {
+            const q = input.value;
+            if (q.trim() === "") return;
+            // Send to Rust using the CURRENT selected engine
+            window.ipc.postMessage('search:' + currentEngine + ':' + q);
+        }
+
+        // Listen for "Enter" key
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        // 4. Open Private Vault
+        function openVault() {
+            window.ipc.postMessage('vault:open');
+        }
+    </script>
+</body>
+
+</html>

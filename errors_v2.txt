@@ -1,0 +1,280 @@
+warning: unreachable expression
+    --> src\main.rs:1622:5
+     |
+1307 | /     event_loop.run(move |event, _, control_flow| {
+1308 | |         *control_flow = ControlFlow::Wait;
+1309 | |
+1310 | |         match event {
+...    |
+1620 | |     });
+     | |______- any code following this expression is unreachable
+1621 |
+1622 |       Ok(())
+     |       ^^^^^^ unreachable expression
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `tab_id`
+    --> src\main.rs:1470:56
+     |
+1470 |             Event::UserEvent(BrowserMessage::UICommand(tab_id, cmd)) => {
+     |                                                        ^^^^^^ help: if this is intentional, prefix it with an underscore: `_tab_id`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `active_uploads`
+    --> src\main.rs:1135:9
+     |
+1135 |     let active_uploads: Arc<Mutex<HashMap<u32, Arc<AtomicBool>>>> =
+     |         ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_active_uploads`
+
+warning: constant `MAX_TABS` is never used
+  --> src\main.rs:22:7
+   |
+22 | const MAX_TABS: usize = 20; // Prevent resource exhaustion
+   |       ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `0` and `1` are never read
+    --> src\main.rs:1109:18
+     |
+1109 |     VaultCommand(u32, String),
+     |     ------------ ^^^  ^^^^^^
+     |     |
+     |     fields in this variant
+     |
+help: consider changing the fields to be of unit type to suppress this warning while preserving the field numbering, or remove the fields
+     |
+1109 -     VaultCommand(u32, String),
+1109 +     VaultCommand((), ()),
+     |
+
+warning: field `0` is never read
+    --> src\main.rs:1120:20
+     |
+1120 |     DownloadUpdate(String),                       // JSON payload for UI
+     |     -------------- ^^^^^^
+     |     |
+     |     field in this variant
+     |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+     |
+1120 -     DownloadUpdate(String),                       // JSON payload for UI
+1120 +     DownloadUpdate(()),                       // JSON payload for UI
+     |
+
+warning: multiple variants are never constructed
+    --> src\main.rs:1110:5
+     |
+1106 | enum BrowserMessage {
+     |      -------------- variants in this enum
+...
+1110 |     VaultUploadProgress(u32, usize, usize, String), // tab_id, current, total, filename
+     |     ^^^^^^^^^^^^^^^^^^^
+1111 |     VaultUploadComplete(u32, usize),                // tab_id, count
+     |     ^^^^^^^^^^^^^^^^^^^
+1112 |     VaultUploadError(u32, String),                  // tab_id, error message
+     |     ^^^^^^^^^^^^^^^^
+1113 |     CleanupSession,
+1114 |     TabUpdate(u32, String, String), // tab_id, title, url
+     |     ^^^^^^^^^
+1115 |     LoadingStatus(u32, bool),       // tab_id, is_loading
+     |     ^^^^^^^^^^^^^
+1116 |     WindowAction(String),
+1117 |     MediaScanResults(String, Vec<serde_json::Value>), // (pageUrl, media items)
+     |     ^^^^^^^^^^^^^^^^
+...
+1121 |     BrowserFetchFallback(String, String, String), // (download_id, url, file_path)
+     |     ^^^^^^^^^^^^^^^^^^^^
+1122 |     BrowserFetchResult(String, String),           // (download_id, base64_data)
+     |     ^^^^^^^^^^^^^^^^^^
+
+warning: constant `PBKDF2_ITERATIONS` is never used
+  --> src\private_vault.rs:16:7
+   |
+16 | const PBKDF2_ITERATIONS: u32 = 100_000;
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `SALT_SIZE` is never used
+  --> src\private_vault.rs:17:7
+   |
+17 | const SALT_SIZE: usize = 32;
+   |       ^^^^^^^^^
+
+warning: constant `NONCE_SIZE` is never used
+  --> src\private_vault.rs:18:7
+   |
+18 | const NONCE_SIZE: usize = 12;
+   |       ^^^^^^^^^^
+
+warning: constant `KEY_SIZE` is never used
+  --> src\private_vault.rs:19:7
+   |
+19 | const KEY_SIZE: usize = 32;
+   |       ^^^^^^^^
+
+warning: struct `VaultMetadata` is never constructed
+  --> src\private_vault.rs:23:12
+   |
+23 | pub struct VaultMetadata {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `FileEntry` is never constructed
+  --> src\private_vault.rs:31:12
+   |
+31 | pub struct FileEntry {
+   |            ^^^^^^^^^
+
+warning: struct `VaultIndex` is never constructed
+  --> src\private_vault.rs:44:12
+   |
+44 | pub struct VaultIndex {
+   |            ^^^^^^^^^^
+
+warning: type alias `VaultResult` is never used
+  --> src\private_vault.rs:49:10
+   |
+49 | pub type VaultResult<T> = Result<T, String>;
+   |          ^^^^^^^^^^^
+
+warning: function `get_vault_path` is never used
+  --> src\private_vault.rs:52:8
+   |
+52 | pub fn get_vault_path() -> VaultResult<PathBuf> {
+   |        ^^^^^^^^^^^^^^
+
+warning: function `get_files_path` is never used
+  --> src\private_vault.rs:59:4
+   |
+59 | fn get_files_path() -> VaultResult<PathBuf> {
+   |    ^^^^^^^^^^^^^^
+
+warning: function `vault_exists` is never used
+  --> src\private_vault.rs:64:8
+   |
+64 | pub fn vault_exists() -> bool {
+   |        ^^^^^^^^^^^^
+
+warning: function `derive_key` is never used
+  --> src\private_vault.rs:73:4
+   |
+73 | fn derive_key(passkey: &str, salt: &[u8]) -> [u8; KEY_SIZE] {
+   |    ^^^^^^^^^^
+
+warning: function `generate_salt` is never used
+  --> src\private_vault.rs:78:4
+   |
+78 | fn generate_salt() -> [u8; SALT_SIZE] {
+   |    ^^^^^^^^^^^^^
+
+warning: function `generate_nonce` is never used
+  --> src\private_vault.rs:85:4
+   |
+85 | fn generate_nonce() -> [u8; NONCE_SIZE] {
+   |    ^^^^^^^^^^^^^^
+
+warning: function `hash_passkey` is never used
+  --> src\private_vault.rs:92:4
+   |
+92 | fn hash_passkey(passkey: &str, salt: &[u8]) -> String {
+   |    ^^^^^^^^^^^^
+
+warning: function `init_vault` is never used
+   --> src\private_vault.rs:102:8
+    |
+102 | pub fn init_vault(passkey: &str) -> VaultResult<()> {
+    |        ^^^^^^^^^^
+
+warning: function `verify_passkey` is never used
+   --> src\private_vault.rs:146:8
+    |
+146 | pub fn verify_passkey(passkey: &str) -> VaultResult<bool> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `load_metadata` is never used
+   --> src\private_vault.rs:164:4
+    |
+164 | fn load_metadata() -> VaultResult<VaultMetadata> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `get_salt` is never used
+   --> src\private_vault.rs:174:4
+    |
+174 | fn get_salt() -> VaultResult<Vec<u8>> {
+    |    ^^^^^^^^
+
+warning: function `encrypt_data` is never used
+   --> src\private_vault.rs:182:4
+    |
+182 | fn encrypt_data(data: &[u8], key: &[u8; KEY_SIZE]) -> VaultResult<Vec<u8>> {
+    |    ^^^^^^^^^^^^
+
+warning: function `decrypt_data` is never used
+   --> src\private_vault.rs:199:4
+    |
+199 | fn decrypt_data(encrypted: &[u8], key: &[u8; KEY_SIZE]) -> VaultResult<Vec<u8>> {
+    |    ^^^^^^^^^^^^
+
+warning: function `load_index` is never used
+   --> src\private_vault.rs:215:4
+    |
+215 | fn load_index(passkey: &str) -> VaultResult<VaultIndex> {
+    |    ^^^^^^^^^^
+
+warning: function `save_index` is never used
+   --> src\private_vault.rs:235:4
+    |
+235 | fn save_index(index: &VaultIndex, passkey: &str) -> VaultResult<()> {
+    |    ^^^^^^^^^^
+
+warning: function `list_files` is never used
+   --> src\private_vault.rs:250:8
+    |
+250 | pub fn list_files(passkey: &str) -> VaultResult<Vec<FileEntry>> {
+    |        ^^^^^^^^^^
+
+warning: function `add_file` is never used
+   --> src\private_vault.rs:259:8
+    |
+259 | pub fn add_file(file_path: &str, passkey: &str) -> VaultResult<FileEntry> {
+    |        ^^^^^^^^
+
+warning: function `add_file_with_path` is never used
+   --> src\private_vault.rs:324:8
+    |
+324 | pub fn add_file_with_path(file_path: &str, passkey: &str, folder_path: &str) -> VaultResult<FileEntry> {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `get_file` is never used
+   --> src\private_vault.rs:389:8
+    |
+389 | pub fn get_file(file_id: &str, passkey: &str) -> VaultResult<(FileEntry, Vec<u8>)> {
+    |        ^^^^^^^^
+
+warning: function `delete_file` is never used
+   --> src\private_vault.rs:417:8
+    |
+417 | pub fn delete_file(file_id: &str, passkey: &str) -> VaultResult<()> {
+    |        ^^^^^^^^^^^
+
+warning: function `delete_files` is never used
+   --> src\private_vault.rs:444:8
+    |
+444 | pub fn delete_files(file_ids: &[String], passkey: &str) -> VaultResult<()> {
+    |        ^^^^^^^^^^^^
+
+warning: function `empty_vault` is never used
+   --> src\private_vault.rs:469:8
+    |
+469 | pub fn empty_vault(passkey: &str) -> VaultResult<()> {
+    |        ^^^^^^^^^^^
+
+warning: function `list_files_json` is never used
+   --> src\private_vault.rs:491:8
+    |
+491 | pub fn list_files_json(passkey: &str) -> VaultResult<String> {
+    |        ^^^^^^^^^^^^^^^
+
+warning: `loha-browser` (bin "loha-browser") generated 38 warnings (run `cargo fix --bin "loha-browser" -p loha-browser` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.92s
