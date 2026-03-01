@@ -451,12 +451,12 @@ pub fn delete_files(file_ids: &[String], passkey: &str) -> VaultResult<()> {
     let mut index = load_index(passkey)?;
     let files_path = get_files_path()?;
 
+    let mut to_delete = Vec::new();
+
     // Filter out files to be retained
     index.files.retain(|f| {
         if file_ids.contains(&f.id) {
-            // Delete the physical file
-            let encrypted_path = files_path.join(&f.encrypted_name);
-            let _ = fs::remove_file(encrypted_path);
+            to_delete.push(f.encrypted_name.clone());
             false // Remove from index
         } else {
             true // Keep in index
@@ -464,6 +464,13 @@ pub fn delete_files(file_ids: &[String], passkey: &str) -> VaultResult<()> {
     });
 
     save_index(&index, passkey)?;
+
+    // Delete the physical files asynchronously / outside the locked iteration
+    for encrypted_name in to_delete {
+        let encrypted_path = files_path.join(&encrypted_name);
+        let _ = fs::remove_file(encrypted_path);
+    }
+
     Ok(())
 }
 
