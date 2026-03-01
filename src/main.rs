@@ -359,8 +359,6 @@ const AI_NAV_HTML: &str = include_str!("../ui/ai_nav.html");
 const VAULT_HTML: &str = include_str!("../vault.html");
 
 fn is_scam_url(url: &str) -> bool {
-    let url_lower = url.to_lowercase();
-
     // Keywords for scam detection (expanded list)
     let scam_keywords = [
         "police",
@@ -440,7 +438,9 @@ fn is_scam_url(url: &str) -> bool {
         ".space",
     ];
 
-    // Check keywords
+    // Check keywords (ASCII lowercase is much faster and allocates less / avoids unicode tables overhead)
+    let url_lower = url.to_ascii_lowercase();
+
     if scam_keywords.iter().any(|k| url_lower.contains(k)) {
         return true;
     }
